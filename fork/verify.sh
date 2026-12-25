@@ -16,6 +16,9 @@ cd "$(dirname "$0")/.." || exit 2
 ROOT=$PWD; OUT=$ROOT/build-verify; mkdir -p "$OUT"
 DELUGE_DBT=${DELUGE_DBT:-/srv/dev/toolchains/deluge-dbt}
 DELUGE_M32=${DELUGE_M32:-/srv/dev/toolchains/gcc14-m32}
+# Ubuntu's gcc, upstream's CI compiler, has these on by default; Debian's does not. They decide where a char buffer sits
+# on the stack: without them the UBSan job stops on model stacks built in unaligned buffers, and upstream's stays green.
+UBUNTU_FLAGS="-fstack-protector-strong -fstack-clash-protection"
 JOBS=${JOBS:-$(( ($(nproc) + 3) / 4 ))}               # per job: the four share the machine
 
 firmware() {
@@ -30,7 +33,7 @@ tests() {   # <job> <cmake option or empty> <target...>   no target = build ever
     tc=$(echo "$DELUGE_DBT"/toolchain/v"$(cat toolchain/REQUIRED_VERSION)"/linux-x86_64)
     [ -x "$tc/cmake/bin/cmake" ] || { echo "no toolchain at $tc: run \`$0 firmware\` first"; return 1; }
     export PATH=$DELUGE_M32/bin:$tc/cmake/bin:$tc/ninja-build/bin:$PATH CC=gcc-14 CXX=g++-14
-    cmake -B "$b" -S tests -G Ninja ${opt:+"$opt"} || return 1
+    cmake -B "$b" -S tests -G Ninja -DCMAKE_C_FLAGS="$UBUNTU_FLAGS" -DCMAKE_CXX_FLAGS="$UBUNTU_FLAGS" ${opt:+"$opt"} || return 1
     if [ $# -eq 0 ]; then
         cmake --build "$b" -j "$JOBS" && ctest --test-dir "$b" --output-on-failure -j "$JOBS" || return 1
         "$b/32bit_unit_tests/SmallPointerTests" && "$b/32bit_unit_tests/MemoryManagerTests"
