@@ -12,6 +12,7 @@ add_executable(InstrumentTests
   menu_hierarchy_tests.cpp
   instrument_input_tests.cpp
   knob_value_tests.cpp
+  looper_tests.cpp
   note_recording_tests.cpp
   oled_popup_tests.cpp
   song_files.cpp

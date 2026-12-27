@@ -18,6 +18,7 @@
 #include "storage/audio/audio_file_manager.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
+#include "fork/looper.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
 #include "gui/waveform/waveform_renderer.h"
@@ -223,6 +224,7 @@ clusterSizeChangedButItsOk:
 // memory listed with their would-be real permanent filenames. Also, we won't be needing to play them back again. You
 // must not call this during the card or audio routines.
 void AudioFileManager::deleteAnyTempRecordedSamplesFromMemory() {
+	deluge::fork::looper::abandon();
 
 	// The waveform renderer may hold reasons on Samples we're about to delete regardless of their reasons
 	waveformRenderer.releaseAllLoads();

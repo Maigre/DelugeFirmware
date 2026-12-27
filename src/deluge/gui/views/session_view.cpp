@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "dsp/compressor/rms_feedback.h"
 #include "extern.h"
+#include "fork/looper.h"
 #include "gui/colour/colour.h"
 #include "gui/colour/palette.h"
 #include "gui/context_menu/audio_input_selector.h"
@@ -3509,6 +3510,10 @@ bool SessionView::gridRenderMainPads(uint32_t whichRows, RGB image[][kDisplayWid
 }
 
 RGB SessionView::gridRenderClipColor(Clip* clip, int32_t x, int32_t y, bool renderPulse) {
+	if (deluge::fork::looper::isTaking(clip)) {
+		return colours::red;
+	}
+
 	// Greyout all clips during record button pressed or soloing, overwrite for clips that shouldn't be greyed out
 	bool greyout = (viewingRecordArmingActive || currentSong->getAnyClipsSoloing());
 
@@ -4576,6 +4581,10 @@ ActionResult SessionView::gridHandlePadsLaunch(int32_t x, int32_t y, int32_t on,
 		else {
 			gridHandlePadsWithMidiLearnPressed(x, on, clip);
 		}
+		return ActionResult::ACTIONED_AND_CAUSED_CHANGE;
+	}
+
+	if (on && deluge::fork::looper::padPressed(clip, Buttons::isShiftButtonPressed())) {
 		return ActionResult::ACTIONED_AND_CAUSED_CHANGE;
 	}
 

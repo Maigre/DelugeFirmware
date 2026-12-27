@@ -37,6 +37,9 @@ constexpr size_t kRefractoryHops = 28;
 /// What is this far under the loudest moment is noise or a tail (36 dB).
 constexpr int32_t kRange = 12 * 256;
 
+/// About a tenth of a millisecond's work on the Deluge.
+constexpr size_t kHopsPerBreath = 512;
+
 constexpr float kFingerSeconds = 0.150f;
 constexpr float kFaint = 0.25f;
 
@@ -153,7 +156,25 @@ void LevelMeter::feed(std::span<int32_t const> samples) {
 	}
 }
 
-size_t findAttacks(std::span<Level const> levels, std::span<Attack> out) {
+void PreRoll::feed(std::span<int32_t const> samples) {
+	size_t num_frames = samples.size() / kChannels;
+	if (num_frames > kFrames) {
+		samples = samples.subspan((num_frames - kFrames) * kChannels);
+		num_frames = kFrames;
+	}
+	size_t const until_wrap = std::min(num_frames, kFrames - next_);
+	std::copy_n(samples.data(), until_wrap * kChannels, &storage_[next_ * kChannels]);
+	std::copy_n(samples.data() + until_wrap * kChannels, (num_frames - until_wrap) * kChannels, storage_);
+	next_ = (next_ + num_frames) % kFrames;
+	num_frames_ = std::min(num_frames_ + num_frames, kFrames);
+}
+
+std::span<int32_t> PreRoll::older() const {
+	return full() ? std::span{&storage_[next_ * kChannels], (kFrames - next_) * kChannels}
+	              : std::span{storage_, num_frames_ * kChannels};
+}
+
+size_t findAttacks(std::span<Level const> levels, std::span<Attack> out, void (*breathe)()) {
 	Level loudest{0, 0};
 	for (Level const& level : levels) {
 		loudest.full = std::max(loudest.full, level.full);
@@ -165,7 +186,12 @@ size_t findAttacks(std::span<Level const> levels, std::span<Attack> out) {
 	size_t num_found = 0;
 	size_t i =
 	    kLookBack; // what was sounding before the recording started isn't known, so its first moment tells nothing
+	size_t next_breath = kHopsPerBreath;
 	while (i < levels.size() && num_found < out.size()) {
+		if (breathe != nullptr && i >= next_breath) {
+			breathe();
+			next_breath = i + kHopsPerBreath;
+		}
 		int32_t before_full = floor_full;
 		int32_t before_bright = floor_bright;
 		for (size_t j = i - kLookBack; j < i; j++) {
@@ -263,6 +289,20 @@ QuarterBars stepBars(QuarterBars length, int32_t steps, int32_t beats_per_bar) {
 		length = shorter;
 	}
 	return length;
+}
+
+void barsText(QuarterBars length, char* text) {
+	if (length < kOneBar) {
+		std::copy_n(length == 1 ? "1/4 bar" : "1/2 bar", 8, text);
+		return;
+	}
+	int32_t const bars = std::min(length, kMaxLength) / kOneBar;
+	for (int32_t unit = 100; unit > 0; unit /= 10) {
+		if (bars >= unit) {
+			*text++ = static_cast<char>('0' + bars / unit % 10);
+		}
+	}
+	std::copy_n(bars == 1 ? " bar" : " bars", bars == 1 ? 5 : 6, text);
 }
 
 } // namespace deluge::fork::free_take

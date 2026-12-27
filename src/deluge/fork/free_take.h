@@ -57,14 +57,41 @@ private:
 	float previous_[2] = {0, 0};
 };
 
+/// The last moments of an input, kept while no take is running: a finger is late as often as early, and the attack it
+/// meant can be over by the time the pad is down.
+class PreRoll {
+public:
+	/// How far back a take can start: 186 ms at 44.1 kHz, a finger's error and what findAttacks() needs before it.
+	static constexpr size_t kFrames = 8192;
+	static constexpr size_t kChannels = 2;
+	/// One spare frame, so that a reader of the right channel alone may start one sample in.
+	using Storage = int32_t[(kFrames + 1) * kChannels];
+
+	explicit PreRoll(Storage& storage) : storage_(storage) {}
+
+	/// Takes the next stretch of the input, in whole stereo frames.
+	void feed(std::span<int32_t const> samples);
+	void clear() { next_ = num_frames_ = 0; }
+	[[nodiscard]] bool full() const { return num_frames_ == kFrames; }
+	/// What is kept, oldest first, in two stretches: the second is empty unless the storage has wrapped round.
+	[[nodiscard]] std::span<int32_t> older() const;
+	[[nodiscard]] std::span<int32_t> newer() const { return {storage_, full() ? next_ * kChannels : 0}; }
+
+private:
+	Storage& storage_;
+	size_t next_ = 0; ///< the frame to write next: when full, also the oldest
+	size_t num_frames_ = 0;
+};
+
 struct Attack {
 	uint32_t position; ///< in samples from the start of the recording: a hop early at most, late only on a soft start
 	float strength;    ///< 0 to 1: how sharp and how loud, next to the loudest moment of the take
 };
 
 /// Finds the attacks in a take, in order.
+/// @param breathe called every so often in a long take, for whoever can't be kept waiting: the audio, on the machine
 /// @return how many were written to `out`; the ones that don't fit are left out
-size_t findAttacks(std::span<Level const> levels, std::span<Attack> out);
+size_t findAttacks(std::span<Level const> levels, std::span<Attack> out, void (*breathe)() = nullptr);
 
 struct Region {
 	uint32_t start;
@@ -109,5 +136,9 @@ struct Count {
 
 /// The next count up (`steps` > 0) or down from `length`, `steps` times: what the correcting knob turns through.
 [[nodiscard]] QuarterBars stepBars(QuarterBars length, int32_t steps, int32_t beats_per_bar = 4);
+
+/// The count as the display says it: "1/4 bar", "1 bar", "3 bars". `text` holds at least kBarsTextSize characters.
+constexpr size_t kBarsTextSize = 12;
+void barsText(QuarterBars length, char* text);
 
 } // namespace deluge::fork::free_take

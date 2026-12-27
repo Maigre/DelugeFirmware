@@ -20,6 +20,7 @@
 #include "deluge/model/settings/runtime_feature_settings.h"
 #include "dsp/reverb/reverb.hpp"
 #include "extern.h"
+#include "fork/looper.h"
 #include "gui/colour/colour.h"
 #include "gui/context_menu/clear_song.h"
 #include "gui/context_menu/clip_settings/clip_settings.h"
@@ -2853,6 +2854,9 @@ void View::instrumentChanged(ModelStackWithTimelineCounter* modelStack, Instrume
 }
 
 RGB View::getClipMuteSquareColour(Clip* clip, RGB thisColour, bool allowMIDIFlash) {
+	if (clip != nullptr && deluge::fork::looper::isTaking(clip)) {
+		return colours::red;
+	}
 
 	if (currentUIMode == UI_MODE_VIEWING_RECORD_ARMING && clip && clip->armedForRecording) {
 		if (blinkOn) {
@@ -2921,6 +2925,9 @@ RGB View::getClipMuteSquareColour(Clip* clip, RGB thisColour, bool allowMIDIFlas
 }
 
 ActionResult View::clipStatusPadAction(Clip* clip, bool on, int32_t yDisplayIfInSessionView) {
+	if (on && deluge::fork::looper::padPressed(clip, Buttons::isShiftButtonPressed())) {
+		return ActionResult::DEALT_WITH;
+	}
 
 	switch (currentUIMode) {
 	case UI_MODE_MIDI_LEARN:

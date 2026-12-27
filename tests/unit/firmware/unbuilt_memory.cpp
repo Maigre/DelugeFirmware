@@ -15,10 +15,11 @@ void* allocMaxSpeed(uint32_t /*requiredSize*/, void* /*thingNotToStealFrom*/) {
 void GeneralMemoryAllocator::checkStack(char const* /*caller*/) {
 	unbuiltFirmware();
 }
-void GeneralMemoryAllocator::putStealableInQueue(Stealable* /*stealable*/, StealableQueue /*q*/) {
+// Weak: the free take's tests record samples (instruments/looper_tests.cpp).
+[[gnu::weak]] void GeneralMemoryAllocator::putStealableInQueue(Stealable* /*stealable*/, StealableQueue /*q*/) {
 	unbuiltFirmware();
 }
-void GeneralMemoryAllocator::putStealableInAppropriateQueue(Stealable* /*stealable*/) {
+[[gnu::weak]] void GeneralMemoryAllocator::putStealableInAppropriateQueue(Stealable* /*stealable*/) {
 	unbuiltFirmware();
 }
 // NOLINTEND(readability-convert-member-functions-to-static)

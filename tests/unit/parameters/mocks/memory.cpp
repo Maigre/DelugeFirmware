@@ -19,6 +19,7 @@ struct Allocation {
 	std::unique_ptr<std::byte[]> memory = nullptr;
 	uint32_t size = 0;
 	bool internal = false;
+	bool stealable = false;
 };
 std::vector<Allocation> allocations;
 size_t attempts = 0;
@@ -36,7 +37,7 @@ auto findAllocation(void const* address) {
 	return std::ranges::find_if(allocations,
 	                            [address](auto const& allocation) { return allocation.memory.get() == address; });
 }
-void* allocate(uint32_t requiredSize, bool internal) {
+void* allocate(uint32_t requiredSize, bool internal, bool stealable = false) {
 	size_t attempt = attempts++;
 	requested_sizes.push_back(requiredSize);
 	if (attempt >= fail_at && attempt < fail_until) {
@@ -48,7 +49,8 @@ void* allocate(uint32_t requiredSize, bool internal) {
 		// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays)
 		auto memory = std::make_unique_for_overwrite<std::byte[]>(requiredSize);
 		auto* address = memory.get();
-		allocations.push_back({.memory = std::move(memory), .size = requiredSize, .internal = internal});
+		allocations.push_back(
+		    {.memory = std::move(memory), .size = requiredSize, .internal = internal, .stealable = stealable});
 		return address;
 	} catch (std::bad_alloc const&) {
 		return nullptr;
@@ -102,9 +104,9 @@ GeneralMemoryAllocator::GeneralMemoryAllocator() : lock(false) {
 }
 // These definitions implement the production allocator interface, which is not static.
 // NOLINTBEGIN(readability-convert-member-functions-to-static)
-void* GeneralMemoryAllocator::alloc(uint32_t requiredSize, bool mayUseOnChipRam, bool /*makeStealable*/,
+void* GeneralMemoryAllocator::alloc(uint32_t requiredSize, bool mayUseOnChipRam, bool makeStealable,
                                     void* /*thingNotToStealFrom*/) {
-	return allocate(requiredSize, mayUseOnChipRam && allocate_internal);
+	return allocate(requiredSize, mayUseOnChipRam && allocate_internal, makeStealable);
 }
 void GeneralMemoryAllocator::dealloc(void* address) {
 	if (address == nullptr) {
@@ -160,5 +162,10 @@ void* GeneralMemoryAllocator::allocInternal(uint32_t size) {
 // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
 int32_t GeneralMemoryAllocator::getRegion(void* address) {
 	auto allocation = findAllocation(address);
-	return allocation != allocations.end() && allocation->internal ? MEMORY_REGION_INTERNAL : MEMORY_REGION_EXTERNAL;
+	if (allocation == allocations.end()) {
+		return MEMORY_REGION_EXTERNAL;
+	}
+	return allocation->stealable  ? MEMORY_REGION_STEALABLE
+	       : allocation->internal ? MEMORY_REGION_INTERNAL
+	                              : MEMORY_REGION_EXTERNAL;
 }

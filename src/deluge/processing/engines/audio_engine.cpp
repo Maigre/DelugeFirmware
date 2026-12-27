@@ -28,6 +28,7 @@
 #include "dsp/stereo_width.h"
 #include "dsp/timestretch/time_stretcher.h"
 #include "extern.h"
+#include "fork/looper.h"
 #include "gui/context_menu/sample_browser/kit.h"
 #include "gui/context_menu/sample_browser/synth.h"
 #include "gui/ui/audio_recorder.h"
@@ -1924,6 +1925,8 @@ bool doSomeOutputting() {
 			i2sRXBufferPos -= (SSI_RX_BUFFER_NUM_SAMPLES << (NUM_MONO_INPUT_CHANNELS_MAGNITUDE + 2));
 		}
 
+		deluge::fork::looper::inputAdvanced();
+
 		// Go through each SampleRecorder, feeding them audio
 		for (SampleRecorder* recorder = firstRecorder; recorder != nullptr; recorder = recorder->next) {
 
@@ -1961,6 +1964,7 @@ bool doSomeOutputting() {
 				        : std::span{reinterpret_cast<StereoSample*>(recorder->sourcePos), numSamplesFeedingNow};
 
 				recorder->feedAudio(streamToRecord);
+				deluge::fork::looper::fed(recorder, streamToRecord);
 
 				recorder->sourcePos += numSamplesFeedingNow << NUM_MONO_INPUT_CHANNELS_MAGNITUDE;
 				if (recorder->sourcePos >= getInputBufferEnd(recorder->mode)) {

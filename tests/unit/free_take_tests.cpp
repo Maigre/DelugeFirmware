@@ -326,3 +326,59 @@ TEST(FreeTakeTests, rhythmsThatLeaveBeatsOutKeepTheLengthsCount) {
 		}
 	}
 }
+
+// The sound from before the press: always the latest, in order, wherever the storage has got to
+TEST(FreeTakeTests, preRollKeepsTheLatestInOrder) {
+	static PreRoll::Storage storage;
+	PreRoll pre_roll{storage};
+	int32_t next = 0;
+	for (size_t num_frames : {100u, 3000u, 5000u, 128u, 8191u, 8192u, 1u, 9000u, 256u}) {
+		std::vector<int32_t> input(num_frames * 2);
+		for (int32_t& sample : input) {
+			sample = next++;
+		}
+		pre_roll.feed(input);
+		std::vector<int32_t> kept(pre_roll.older().begin(), pre_roll.older().end());
+		kept.insert(kept.end(), pre_roll.newer().begin(), pre_roll.newer().end());
+		size_t const expected = std::min<size_t>(next, PreRoll::kFrames * 2);
+		LONGS_EQUAL(expected, kept.size());
+		CHECK_EQUAL(expected == PreRoll::kFrames * 2, pre_roll.full());
+		for (size_t i = 0; i < expected; i++) {
+			LONGS_EQUAL(next - expected + i, kept[i]);
+		}
+	}
+	pre_roll.clear();
+	CHECK(pre_roll.older().empty() && pre_roll.newer().empty());
+}
+
+// A long take is searched in pieces, so the audio isn't kept waiting, and finds the same attacks
+TEST(FreeTakeTests, aLongSearchBreathes) {
+	std::vector<Level> levels(20000, Level{0, 0});
+	for (size_t i = 100; i < levels.size(); i += 500) {
+		levels[i] = {8000, 8000};
+	}
+	static int32_t breaths;
+	breaths = 0;
+	std::vector<Attack> without(100);
+	std::vector<Attack> with(100);
+	size_t const num_found = findAttacks(levels, without);
+	LONGS_EQUAL(num_found, findAttacks(levels, with, [] { breaths++; }));
+	CHECK(num_found >= 39 && breaths >= 35);
+	for (size_t i = 0; i < num_found; i++) {
+		LONGS_EQUAL(without[i].position, with[i].position);
+	}
+}
+
+TEST(FreeTakeTests, barsAsText) {
+	char text[kBarsTextSize];
+	for (auto [length, expected] : std::vector<std::pair<QuarterBars, char const*>>{{1, "1/4 bar"},
+	                                                                                {2, "1/2 bar"},
+	                                                                                {kOneBar, "1 bar"},
+	                                                                                {3 * kOneBar, "3 bars"},
+	                                                                                {10 * kOneBar, "10 bars"},
+	                                                                                {105 * kOneBar, "105 bars"},
+	                                                                                {kMaxLength, "256 bars"}}) {
+		barsText(length, text);
+		STRCMP_EQUAL(expected, text);
+	}
+}

@@ -33,21 +33,27 @@ void doRecorderCardRoutines() {
 void feedReverbBackdoorForGrain(int /*index*/, q31_t /*value*/) {
 	unbuiltFirmware();
 }
-int32_t* getInputBufferEnd(AudioInputChannel /*channel*/) {
+// Weak: the free take's tests give it an input and recorders of their own (instruments/looper_tests.cpp).
+[[gnu::weak]] int32_t* getInputBufferEnd(AudioInputChannel /*channel*/) {
 	unbuiltFirmware();
 }
 q31_t getInputMonitoringGain(uint32_t /*offset*/) {
 	unbuiltFirmware();
 }
-int32_t* getInputReadPos(AudioInputChannel /*channel*/) {
+[[gnu::weak]] int32_t* getInputReadPos(AudioInputChannel /*channel*/) {
 	unbuiltFirmware();
 }
-SampleRecorder* getNewRecorder(int32_t /*numChannels*/, AudioRecordingFolder /*folderID*/, AudioInputChannel /*mode*/,
-                               bool /*keepFirstReasons*/, bool /*writeLoopPoints*/, int32_t /*buttonPressLatency*/,
-                               bool /*shouldNormalize*/, Output* /*outputRecordingFrom*/, RecorderConfig /*config*/) {
+[[gnu::weak]] SampleRecorder* getNewRecorder(int32_t /*numChannels*/, AudioRecordingFolder /*folderID*/,
+                                             AudioInputChannel /*mode*/, bool /*keepFirstReasons*/,
+                                             bool /*writeLoopPoints*/, int32_t /*buttonPressLatency*/,
+                                             bool /*shouldNormalize*/, Output* /*outputRecordingFrom*/,
+                                             RecorderConfig /*config*/) {
 	unbuiltFirmware();
 }
 int32_t getNumAudio() {
+	unbuiltFirmware();
+}
+[[gnu::weak]] int32_t getNumSamplesLeftToOutputFromPreviousRender() {
 	unbuiltFirmware();
 }
 int32_t getNumVoices() {
