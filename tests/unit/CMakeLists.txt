@@ -100,6 +100,8 @@ file(GLOB_RECURSE deluge_SOURCES
         ../../src/deluge/model/arrangement_meter.cpp
         # Fork: the free take
         ../../src/deluge/fork/free_take.cpp
+        # Fork: a song's notes
+        ../../src/deluge/fork/song_notes_text.cpp
 )
 
 add_executable(UnitTests
@@ -148,6 +150,7 @@ add_executable(UnitTests
         unipolar_cable_tests.cpp
         arrangement_meter_tests.cpp
         free_take_tests.cpp
+        song_notes_text_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)

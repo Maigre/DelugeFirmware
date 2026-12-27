@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "drivers/usb/usb_audio.h"
 #include "dsp/reverb/reverb.hpp"
+#include "fork/song_notes.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/browser/browser.h"
 #include "gui/ui/load/load_instrument_preset_ui.h"
@@ -236,6 +237,7 @@ PLACE_SDRAM_TEXT Song::Song() : backedUpParamManagers(sizeof(BackedUpParamManage
 
 Song::~Song() {
 	deluge::gui::noteClipboard.songDestroyed(this);
+	deluge::fork::song_notes::songNotes.songDestroyed(this);
 	deluge::note_locks::liveEdits.disarmAllOf(this); // A held pad's uncommitted lock edits can't outlive their Song
 
 	// Delete existing Clips, if any

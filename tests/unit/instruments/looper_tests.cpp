@@ -5,10 +5,12 @@
 #include "dsp/timestretch/time_stretcher.h"
 #include "firmware_host.h"
 #include "fork/looper.h"
+#include "fork/song_notes.h"
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
+#include "hid/matrix/matrix_driver.h"
 #include "instruments.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
@@ -22,6 +24,7 @@
 #include <functional>
 #include <new>
 #include <optional>
+#include <string>
 
 namespace looper = deluge::fork::looper;
 
@@ -487,4 +490,65 @@ TEST(LooperTests, onlyALoopTakesTheKnobs) {
 	}
 	sessionView.selectedClipYDisplay = 255;
 	currentUIMode = UI_MODE_NONE;
+}
+
+// Both features at once. While the notes pad is held a pad only shows its note, the take's too: the take goes on, and
+// the first press after he lets go ends it.
+TEST(LooperTests, aTakeGoesOnWhileItsPadShowsItsNote) {
+	using deluge::fork::song_notes::SongNotes;
+	using deluge::fork::song_notes::songNotes;
+	auto const tap = [](int32_t x, int32_t y) {
+		matrixDriver.padAction(x, y, 1);
+		matrixDriver.padAction(x, y, 0);
+	};
+	Sample* sample = nullptr;
+	{
+		Input in;
+		in.first_hit = 30000;
+		in.beat = 24055;
+		Ready ready;
+		ready.world.song->sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
+		ready.world.audio->name.set("Loop");
+		std::string notes = "[Loop]\nMics up\n";
+		songNotes.set(ready.world.song, notes);
+		tap(kDisplayWidth + 1, GridMode::GREEN);
+		int32_t const y = kDisplayHeight - 1;
+		int32_t x = 0;
+		while (x < kDisplayWidth && sessionView.getOutputFromPad(x, y) != ready.world.audio) {
+			x++;
+		}
+		CHECK(x < kDisplayWidth);
+
+		in.runTo(in.first_hit);
+		CHECK_TRUE(looper::padPressed(&ready.clip, true));
+		in.runTo(in.first_hit + 4 * 24055);
+		matrixDriver.padAction(SongNotes::kPadX, SongNotes::kPadY, 1);
+		tap(x, y);
+		STRCMP_EQUAL("Mics up", std::string(songNotes.page().lines[0]).c_str());
+		in.runTo(in.now + 9000);
+		looper::routine();
+		CHECK_TRUE(looper::isTaking(&ready.clip));
+		CHECK_TRUE(ready.clip.isEmpty(false));
+		matrixDriver.padAction(SongNotes::kPadX, SongNotes::kPadY, 0);
+
+		in.runTo(in.first_hit + 8 * 24055);
+		tap(x, y);
+		in.runTo(in.now + 9000);
+		ready.playing.ticksIn(30); // As in the first test: it must not come in at once
+		looper::routine();
+		CHECK_FALSE(looper::isTaking(&ready.clip));
+		LONGS_EQUAL(2 * kBar, ready.clip.loopLength);
+		sample = static_cast<Sample*>(ready.clip.sampleHolder.audioFile);
+		CHECK(sample != nullptr);
+
+		tap(kDisplayWidth + 1, GridMode::BLUE); // the grid's mode as it was
+		actionLogger.undo();
+		actionLogger.deleteAllLogs();
+		session.cancelAllArming();
+		session.cancelAllLaunchScheduling();
+		currentUIMode = UI_MODE_NONE;
+		destroy(in.recorder);
+	}
+	sample->~Sample();
+	delugeDealloc(sample);
 }

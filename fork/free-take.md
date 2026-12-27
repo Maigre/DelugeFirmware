@@ -29,6 +29,8 @@ About the take:
   that close to a bar line brings the loop in one bar later.
 - Stopping the song before the second press drops the take. After it, the loop is kept, stopped.
 - Undo empties the clip again.
+- While the notes pad is held (`song-notes.md`) the clip's pad only shows its note: let go of the notes pad before the press
+  that ends the take.
 - Without Shift, a press records to the grid as it always has.
 - While another clip is soloed the loop doesn't start by itself.
 - For the first fifth of a second after Record is switched on, and always on a USB input, a late first press is only

@@ -20,6 +20,7 @@
 #include "dsp/compressor/rms_feedback.h"
 #include "extern.h"
 #include "fork/looper.h"
+#include "fork/song_notes.h"
 #include "gui/colour/colour.h"
 #include "gui/colour/palette.h"
 #include "gui/context_menu/audio_input_selector.h"
@@ -1387,6 +1388,11 @@ void SessionView::commandChangeLayout(int8_t offset) {
 }
 
 void SessionView::selectEncoderAction(int8_t offset) {
+	if (deluge::fork::song_notes::songNotes.isOpen()) {
+		deluge::fork::song_notes::songNotes.scroll(offset);
+		renderUIsForOled();
+		return;
+	}
 	switch (currentUIMode) {
 	case UI_MODE_HOLDING_SECTION_PAD:
 		return commandChangeSectionRepeats(offset);
@@ -1990,6 +1996,10 @@ void SessionView::renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) 
 		stemExport.displayStemExportProgressOLED(StemExportType::CLIP);
 		return;
 	}
+	if (deluge::fork::song_notes::songNotes.isOpen()) {
+		deluge::fork::song_notes::songNotes.render(canvas);
+		return;
+	}
 
 	UI* currentUI = getCurrentUI();
 	if (currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
@@ -2461,7 +2471,8 @@ void SessionView::potentiallyUpdateCompressorLEDs() {
 // checks if tempo has changed since it was last rendered on the display and updates it if required
 void SessionView::displayPotentialTempoChange(UI* ui) {
 	// don't refresh tempo display if we're holding an arrangement pad or clip in session view
-	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW || currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
+	if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW || currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW
+	    || deluge::fork::song_notes::songNotes.isOpen()) {
 		return;
 	}
 
@@ -2486,7 +2497,7 @@ void SessionView::displayPotentialTempoChange(UI* ui) {
 int32_t SessionView::displayLoopsRemainingPopup(bool ephemeral) {
 	int32_t sixteenthNotesRemaining = session.getNumSixteenthNotesRemainingTilLaunch();
 	// only show pop-up if you're not in any other UI mode
-	if (currentUIMode == UI_MODE_NONE) {
+	if (currentUIMode == UI_MODE_NONE && !deluge::fork::song_notes::songNotes.isOpen()) {
 		if (sixteenthNotesRemaining > 0) {
 			// Cache the displayed unit and value, rather than sixteenth notes: most
 			// graphics updates do not change the countdown. A cleared main image
@@ -3466,6 +3477,13 @@ void SessionView::gridRenderActionModes(int32_t y, RGB image[][kDisplayWidth + k
 		}
 		break;
 	}
+	case GridMode::Unassigned5: { // The notes pad, lit when the song has notes (fork/song_notes.h)
+		if (display->haveOLED() && deluge::fork::song_notes::songNotes.has(currentSong)) {
+			modeActive = deluge::fork::song_notes::songNotes.isOpen();
+			modeColour = colours::yellow;
+		}
+		break;
+	}
 
 	default: {
 		modeExists = false;
@@ -4160,6 +4178,28 @@ ActionResult SessionView::gridHandlePads(int32_t x, int32_t y, int32_t on) {
 
 	if (currentUIMode == UI_MODE_EXPLODE_ANIMATION || currentUIMode == UI_MODE_IMPLODE_ANIMATION
 	    || loadSongUI.isLoadingSong()) {
+		return ActionResult::DEALT_WITH;
+	}
+
+	// While the notes pad is held, pads show notes and do nothing else (fork/song_notes.h).
+	auto& song_notes = deluge::fork::song_notes::songNotes;
+	if (song_notes.takesPad(x, y, on != 0)) {
+		if (on != 0) {
+			if (x > kDisplayWidth) {
+				if (y == GridMode::Unassigned5) {
+					clipPressEnded(); // as any pad of this column does: a clip already held is let go of
+					song_notes.showSong();
+				}
+			}
+			else if (x == kDisplayWidth) {
+				song_notes.showSection(gridSectionFromY(y));
+			}
+			else {
+				song_notes.showClip(gridClipFromCoords(x, y));
+			}
+		}
+		renderUIsForOled();
+		requestRendering(this, 0, 0xFFFFFFFF);
 		return ActionResult::DEALT_WITH;
 	}
 

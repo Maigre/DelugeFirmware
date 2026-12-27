@@ -18,6 +18,7 @@
 #include "gui/ui/load/load_song_ui.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
+#include "fork/song_notes.h"
 #include "gui/colour/colour.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/audio_recorder.h"
@@ -469,6 +470,8 @@ gotErrorAfterCreatingSong:
 	if (error != Error::NONE) {
 		goto gotErrorAfterCreatingSong;
 	}
+
+	deluge::fork::song_notes::songNotes.load(preLoadedSong, currentDir.get(), currentFilenameWithoutExtension.get());
 
 	audioFileManager.thingBeginningLoading(ThingType::SONG);
 
