@@ -34,6 +34,14 @@ namespace deluge::fork::looper {
 /// A clip's launch pad went down. True if the press was the take's, and must do nothing else.
 bool padPressed(Clip* clip, bool shift);
 
+/// The tempo knob was turned. True if a clip with a recording is held in song view, whose number of bars it has then
+/// changed instead of the song's tempo. The loop is stretched to them where it is, without starting again.
+bool tempoTurned(int32_t offset);
+
+/// The ◄► knob was turned while pressed. True if a clip with a recording is held in song view: it now plays that many
+/// ticks later, or earlier if negative, without starting again, as far as there is sound recorded around the loop.
+bool slipTurned(int32_t offset);
+
 /// For the pads: whether this clip is the one being recorded.
 bool isTaking(Clip const* clip);
 

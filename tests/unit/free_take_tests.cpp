@@ -273,6 +273,20 @@ TEST(FreeTakeTests, theKnobGoesThroughTheSameLengths) {
 	LONGS_EQUAL(4, stepBars(2, 1, 6));
 }
 
+TEST(FreeTakeTests, theKnobStartsFromAnyClipLength) {
+	LONGS_EQUAL(12, stepBarsFromTicks(768, 384, 1));
+	LONGS_EQUAL(4, stepBarsFromTicks(768, 384, -1));
+	LONGS_EQUAL(8, stepBarsFromTicks(400, 384, 1)); // Between one bar and two: to the one next to it
+	LONGS_EQUAL(4, stepBarsFromTicks(400, 384, -1));
+	LONGS_EQUAL(2, stepBarsFromTicks(100, 384, 1));
+	LONGS_EQUAL(1, stepBarsFromTicks(100, 384, -1));
+	LONGS_EQUAL(4, stepBarsFromTicks(288, 384, 1)); // Three quarters of a bar
+	LONGS_EQUAL(2, stepBarsFromTicks(288, 384, -1));
+	LONGS_EQUAL(1, stepBarsFromTicks(5, 384, 1));
+	LONGS_EQUAL(8, stepBarsFromTicks(288, 288, 1, 3)); // One bar of 3/4
+	LONGS_EQUAL(kMaxLength, stepBarsFromTicks(UINT32_MAX, 384, 1));
+}
+
 TEST(FreeTakeTests, sourcesNearTheSongsTempo) {
 	for (Source source : {Source::BEAT, Source::FOUR_ON_THE_FLOOR, Source::SYNTH_LINE, Source::VOICE}) {
 		for (float source_bpm : {112.0f, 120.0f, 127.0f}) {

@@ -137,6 +137,10 @@ struct Count {
 /// The next count up (`steps` > 0) or down from `length`, `steps` times: what the correcting knob turns through.
 [[nodiscard]] QuarterBars stepBars(QuarterBars length, int32_t steps, int32_t beats_per_bar = 4);
 
+/// As stepBars(), from a clip's length in ticks, which may lie between two counts: the first step then goes to the one
+/// next to it.
+[[nodiscard]] QuarterBars stepBarsFromTicks(uint32_t ticks, uint32_t bar, int32_t steps, int32_t beats_per_bar = 4);
+
 /// The count as the display says it: "1/4 bar", "1 bar", "3 bars". `text` holds at least kBarsTextSize characters.
 constexpr size_t kBarsTextSize = 12;
 void barsText(QuarterBars length, char* text);

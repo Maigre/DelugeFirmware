@@ -291,6 +291,18 @@ QuarterBars stepBars(QuarterBars length, int32_t steps, int32_t beats_per_bar) {
 	return length;
 }
 
+QuarterBars stepBarsFromTicks(uint32_t ticks, uint32_t bar, int32_t steps, int32_t beats_per_bar) {
+	uint64_t const quarters = static_cast<uint64_t>(ticks) * kOneBar;
+	uint32_t const unit = ticks < bar ? 1 : kOneBar;
+	uint64_t const step = static_cast<uint64_t>(bar) * unit;
+	uint64_t const units = steps > 0 ? quarters / step : (quarters + step - 1) / step;
+	auto count = static_cast<QuarterBars>(std::min<uint64_t>(units * unit, kMaxLength));
+	if (count == 3 && steps < 0) {
+		count = kOneBar; // Three quarters of a bar isn't a count: the next one down is a half
+	}
+	return stepBars(count, steps, beats_per_bar);
+}
+
 void barsText(QuarterBars length, char* text) {
 	if (length < kOneBar) {
 		std::copy_n(length == 1 ? "1/4 bar" : "1/2 bar", 8, text);

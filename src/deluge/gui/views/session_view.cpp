@@ -1425,6 +1425,15 @@ void SessionView::editNumRepeatsTilLaunch(int32_t offset) {
 }
 
 ActionResult SessionView::horizontalEncoderAction(int32_t offset) {
+	if (Buttons::isButtonPressed(deluge::hid::button::X_ENC) && isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW)) {
+		if (sdRoutineLock) {
+			return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
+		}
+		if (deluge::fork::looper::slipTurned(offset)) {
+			return ActionResult::DEALT_WITH;
+		}
+	}
+
 	if (currentSong->sessionLayout == SessionLayoutType::SessionLayoutTypeGrid) {
 		return gridHandleScroll(offset, 0);
 	}

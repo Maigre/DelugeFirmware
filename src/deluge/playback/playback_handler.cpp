@@ -2340,6 +2340,11 @@ void PlaybackHandler::tempoEncoderAction(int8_t offset, bool encoderButtonPresse
 		return commandEditClockOutScale(offset);
 	}
 
+	// If an audio loop's pad is held, change its number of bars
+	else if (deluge::fork::looper::tempoTurned(offset)) {
+		return;
+	}
+
 	// Otherwise, change tempo
 	else {
 		// if external clock is not active

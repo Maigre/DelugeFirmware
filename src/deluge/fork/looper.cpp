@@ -26,6 +26,7 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
+#include "model/consequence/consequence_clip_horizontal_shift.h"
 #include "model/model_stack.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
@@ -34,6 +35,7 @@
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "util/functions.h"
 #include <algorithm>
 #include <array>
 #include <new>
@@ -79,6 +81,14 @@ PLACE_SDRAM_BSS int32_t pre_roll_storage[(PreRoll::kFrames + 1) * PreRoll::kChan
 PreRoll pre_roll{pre_roll_storage};
 /// Up to where the pre-roll has read the codec's input. Null while it isn't listening.
 int32_t* pre_roll_pos = nullptr;
+
+/// How far the slipping knob has moved a clip, for the display. Good for as long as nothing else has moved it.
+struct Slip {
+	AudioClip const* clip = nullptr; ///< only to be compared: it may be gone
+	uint64_t start = 0;
+	int32_t ticks = 0;
+};
+Slip slip;
 
 void redraw() {
 	RootUI* const root = getRootUI();
@@ -267,6 +277,39 @@ void finish() {
 	redraw();
 }
 
+/// The clip whose pad is held in song view, if it has a recording that nothing is being added to.
+AudioClip* heldLoop() {
+	if (currentSong == nullptr || getCurrentUI() != &sessionView
+	    || !isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW)) {
+		return nullptr;
+	}
+	Clip* const clip = sessionView.getClipForLayout();
+	if (clip == nullptr || clip->type != ClipType::AUDIO) {
+		return nullptr;
+	}
+	auto* const audio_clip = static_cast<AudioClip*>(clip);
+	bool const has_loop = audio_clip->sampleHolder.audioFile != nullptr && audio_clip->recorder == nullptr;
+	return has_loop && !audio_clip->isPendingOverdub ? audio_clip : nullptr;
+}
+
+/// Notes a slip for undo. Turns that follow each other are taken back together, as when a clip is shifted in its view.
+void recordSlip(AudioClip& clip, int32_t shift) {
+	Action* action = actionLogger.firstAction[BEFORE];
+	if (action != nullptr && action->type == ActionType::CLIP_HORIZONTAL_SHIFT && action->openForAdditions
+	    && action->currentClip == &clip && action->firstConsequence != nullptr) {
+		static_cast<ConsequenceClipHorizontalShift*>(action->firstConsequence)->amount += shift;
+		return;
+	}
+	action = actionLogger.getNewAction(ActionType::CLIP_HORIZONTAL_SHIFT, ActionAddition::NOT_ALLOWED);
+	if (action == nullptr) {
+		return;
+	}
+	void* const memory = GeneralMemoryAllocator::get().allocLowSpeed(sizeof(ConsequenceClipHorizontalShift));
+	if (memory != nullptr) {
+		action->addConsequence(new (memory) ConsequenceClipHorizontalShift(shift, false, true));
+	}
+}
+
 } // namespace
 
 bool isTaking(Clip const* clip) {
@@ -290,6 +333,88 @@ bool padPressed(Clip* clip, bool shift) {
 		return false;
 	}
 	start(static_cast<AudioClip&>(*clip));
+	return true;
+}
+
+bool tempoTurned(int32_t offset) {
+	AudioClip* const clip = heldLoop();
+	if (clip == nullptr) {
+		return false;
+	}
+	sessionView.markClipPressAsHold(); // Letting go of the pad mustn't launch or stop it
+	TimeSignature const& meter = clip->getEffectiveTimeSignature(*currentSong);
+	uint32_t const bar = meter.barLength(currentSong->getBarLength());
+	auto const old_length = static_cast<uint32_t>(clip->loopLength);
+	QuarterBars const count = stepBarsFromTicks(old_length, bar, offset, meter.beats);
+	uint64_t const length = static_cast<uint64_t>(bar) * count / kOneBar;
+	if (length > kMaxSequenceLength || (offset > 0 ? length <= old_length : length >= old_length)) {
+		return true; // There is no further count that way
+	}
+	Action* const action = actionLogger.getNewAction(
+	    offset > 0 ? ActionType::CLIP_LENGTH_INCREASE : ActionType::CLIP_LENGTH_DECREASE, ActionAddition::ALLOWED);
+	currentSong->setClipLength(clip, static_cast<uint32_t>(length), action);
+	clip->originalLength = static_cast<int32_t>(length);
+	clip->renderData.xScroll = -1;
+	char text[kBarsTextSize];
+	barsText(count, text);
+	display->displayPopup(text);
+	redraw();
+	return true;
+}
+
+bool slipTurned(int32_t offset) {
+	AudioClip* const clip = heldLoop();
+	if (clip == nullptr) {
+		return false;
+	}
+	sessionView.markClipPressAsHold();
+	SampleHolder& holder = clip->sampleHolder;
+	auto const recorded = static_cast<int64_t>(static_cast<Sample*>(holder.audioFile)->lengthInSamples);
+	auto const start = static_cast<int64_t>(holder.startPos);
+	auto const end = static_cast<int64_t>(holder.endPos);
+	// Without a little sound before its start, the loop can't cross over into itself, and clicks
+	int64_t const earliest_start = std::min<int64_t>(start, kAntiClickCrossfadeLength);
+	int64_t const latest_end = std::max(end, recorded);
+	bool const reversed = clip->sampleControls.isCurrentlyReversed();
+
+	int32_t const step = offset > 0 ? 1 : -1;
+	int32_t ticks = 0;
+	int32_t shift = 0; // In AudioClip::shiftHorizontally()'s sense: positive moves the loop back in the recording
+	int64_t moved = 0;
+	while (ticks != offset) {
+		int32_t const next_shift = reversed ? -(ticks + step) : ticks + step;
+		int64_t const next_moved = -clip->getSamplesFromTicks(next_shift);
+		if (start + next_moved < earliest_start || end + next_moved > latest_end) {
+			break;
+		}
+		ticks += step;
+		shift = next_shift;
+		moved = next_moved;
+	}
+
+	if (slip.clip != clip || slip.start != holder.startPos) {
+		slip = {clip, holder.startPos, 0};
+	}
+	if (ticks != 0) {
+		currentSong->setCurrentClip(clip); // Undo shifts the current one
+		recordSlip(*clip, shift);
+		holder.startPos = start + moved;
+		holder.endPos = end + moved;
+		holder.claimClusterReasons(reversed, CLUSTER_LOAD_IMMEDIATELY_OR_ENQUEUE);
+		clip->renderData.xScroll = -1;
+		if (playbackHandler.isEitherClockActive() && currentSong->isClipActive(clip)) {
+			// A stretched loop goes over to its new place at the next hop. One at the song's own tempo fades across
+			char model_stack_memory[MODEL_STACK_MAX_SIZE];
+			clip->resumePlayback(setupModelStackWithTimelineCounter(model_stack_memory, currentSong, clip));
+		}
+		slip.start = holder.startPos;
+		slip.ticks += ticks;
+		redraw();
+	}
+	char text[24];
+	std::copy_n("Slip ", 6, text);
+	intToString(slip.ticks, text + 5);
+	display->displayPopup(text);
 	return true;
 }
 
