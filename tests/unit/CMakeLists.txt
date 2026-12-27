@@ -98,6 +98,8 @@ file(GLOB_RECURSE deluge_SOURCES
         ../../src/deluge/model/time_signature.cpp
         ../../src/deluge/gui/views/bar_page_layout.cpp
         ../../src/deluge/model/arrangement_meter.cpp
+        # Fork: a song's notes
+        ../../src/deluge/fork/song_notes_text.cpp
 )
 
 add_executable(UnitTests
@@ -145,6 +147,7 @@ add_executable(UnitTests
         bar_page_layout_tests.cpp
         unipolar_cable_tests.cpp
         arrangement_meter_tests.cpp
+        song_notes_text_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)
