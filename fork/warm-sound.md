@@ -23,6 +23,25 @@ It exists to be listened to first: before/after files, at equal loudness, then o
 
 Tests: `tests/unit/warm_tests.cpp`, in upstream's `UnitTests`.
 
+## What each costs
+
+Counted from the code the Deluge's own compiler makes (Cortex-A9, `-O2`), not yet on a Deluge. One effect on one stereo track, in full
+blocks of 128 frames; the processor has about 9,070 cycles a frame (400 MHz at 44.1 kHz).
+
+| Effect | Cycles a frame | Of the processor |
+|---|---|---|
+| Warmer saturation | 94 to 114 | 1.0 to 1.3 % |
+| Pedal | 114 to 136 | 1.3 to 1.5 % |
+| Old samplers | 125 to 183 | 1.4 to 2.0 % |
+| Balance | 361 to 381 | 4.0 to 4.2 % |
+
+- The low figure is llvm-mca's Cortex-A9 model, which lets vector instructions overtake each other; the high one makes them wait their
+  turn, as that processor does. Neither counts a wait for memory, so the machine may read higher.
+- The logarithms and exponentials each effect works out a block at a time are in it. The samplers' range runs from the rate turned down
+  to the 26 kHz one: the more often the old clock ticks, the more it costs.
+- The balance is meant for the whole song, once. Its eight bands do not fit in the vector registers, and close to half of its
+  instructions only move them to memory and back: that is where to look first if it has to come down.
+
 ## Listening
 
 `WarmRender <folder> [song.wav ...]` (built with the tests, `tests/spec/warm_render.cpp`) writes each sound before and after each
