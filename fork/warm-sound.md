@@ -1,0 +1,22 @@
+# The warm sound
+
+Four effects of the fork's own, as a plain library with no Deluge in it: `src/dsp/float/warm/`. Nothing in the firmware calls it yet.
+It exists to be listened to first: before/after files, at equal loudness, then only what is chosen goes on the machine.
+
+| File | What it does |
+|---|---|
+| `saturation.h` | A warmer saturation: a curve a little off centre, so it adds even harmonics too; the lows (under 140 Hz) go round it. |
+| `pedal.h` | Warmth the pedal way: low cut, slow compressor, soft uneven saturation, high cut, on one knob. |
+| `balance.h` | Warmth the balance way: eight bands read and corrected all the time, those that stick out down, the buried ones up. |
+| `old_sampler.h` | Old samplers: a filter in, a lower rate, fewer bits, a filter out. Three machines; the rate can be turned down. |
+| `lanes.h` | What they share: a stereo frame as one vector, the filters. |
+
+- **It builds on `main` and on `next`**: it includes nothing of either, and its lanes are the compiler's own vector types. Going to 2.0
+  redoes the connection only.
+- **Levels**: any scale of float samples, with a `unit`, the level normal signals peak at (as the firmware's own smooth distortions).
+- **Off costs nothing**: at 0 the sound is not touched.
+- **Equal loudness**: along each knob, the loudness holds within about 1 dB on average (single sounds move by up to 3 dB).
+- **Not models**: the samplers are in the manner of the machines (their rate, bits and filters), the balance is the idea of a
+  self-adjusting equaliser and no one's method. The grit of an old sampler's repitching is not there: it belongs to sample playback.
+
+Tests: `tests/unit/warm_tests.cpp`, in upstream's `UnitTests`.

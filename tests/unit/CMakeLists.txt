@@ -151,6 +151,7 @@ add_executable(UnitTests
         arrangement_meter_tests.cpp
         free_take_tests.cpp
         song_notes_text_tests.cpp
+        warm_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)
@@ -180,3 +181,5 @@ target_compile_definitions(UnitTests PRIVATE MIC_VELOCITY_TEST_DATA="${CMAKE_CUR
 target_compile_options(UnitTests PUBLIC
         $<$<COMPILE_LANGUAGE:CXX>:-fpermissive>
 )
+# Fork: the warm effects pass the compiler's vector types to inlined functions, whose ABI GCC would warn about
+set_source_files_properties(warm_tests.cpp PROPERTIES COMPILE_OPTIONS "-Wno-psabi")
