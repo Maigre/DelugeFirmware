@@ -15,8 +15,9 @@ It exists to be listened to first: before/after files, at equal loudness, then o
   redoes the connection only.
 - **Levels**: any scale of float samples, with a `unit`, the level normal signals peak at (as the firmware's own smooth distortions).
 - **Off costs nothing**: at 0 the sound is not touched.
-- **Equal loudness, about**: along each knob the loudness holds, between steady sounds (a dB or two quieter) and drums (as much louder).
-  The listening files are matched exactly, by measure.
+- **Loudness along each knob**, measured on the four listening sounds: the warmer saturation within 1.5 dB of what came in (the
+  Deluge's own comes out 4 to 9 dB louder there), the balance and the samplers within 0.5 dB, the pedal 1.5 to 5 dB louder, as a
+  compressor with its gain made up is. The listening files are then matched exactly, so none of this is heard in them.
 - **Not models**: the samplers are in the manner of the machines (their rate, bits and filters), the balance is the idea of a
   self-adjusting equaliser and no one's method. The grit of an old sampler's repitching is not there: it belongs to sample playback.
 

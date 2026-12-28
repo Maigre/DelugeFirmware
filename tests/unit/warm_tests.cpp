@@ -246,7 +246,7 @@ TEST(Warm, theKnobsChangeTheColourNotTheLoudness) {
 		const float knob = static_cast<float>(i) / 10.f;
 		auto s = fresh<Saturation>();
 		DOUBLES_EQUAL(0., db(rms(through(s, Saturation::Settings{knob, 1.f}, in).left) / rms(in.left)),
-		              2.5); // the most a steady sound loses: one with attacks gains, and the trim sits between
+		              2.5); // a steady sound at the unit loses the most, at the top of the knob; music, under 1.5
 		auto p = fresh<Pedal>();
 		DOUBLES_EQUAL(0., db(rms(through(p, Pedal::Settings{knob, 1.f}, in).left) / rms(in.left)), 2.);
 		auto b = fresh<Balance>();
