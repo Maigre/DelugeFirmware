@@ -71,11 +71,13 @@ public:
 	static constexpr float kLowsHz = 140.f;
 	/// Takes off the standing offset an uneven curve leaves
 	static constexpr float kOffsetHz = 12.f;
-	/// The output trim, in octaves down for a drive d: kTrim1 d + kTrim2 d² + kTrim3 d³, so that the knob changes the
-	/// colour and not the loudness: within 1 dB on average over saws, a chord and a plucked bass peaking at the unit
-	static constexpr float kTrim1 = 4.30f;
-	static constexpr float kTrim2 = -3.55f;
-	static constexpr float kTrim3 = 0.75f;
+	/// The output trim, in octaves down for a drive d: kTrim1 d + kTrim2 d² + kTrim3 d³. It brings what went through
+	/// the curve back to the level it had, so the knob changes the colour, not the loudness nor the share of the lows
+	/// (held to the whole's loudness instead, the lows end up buried and the sound comes out brighter). Fitted on
+	/// drums, a bass, chords and a full mix peaking at the unit
+	static constexpr float kTrim1 = 4.11f;
+	static constexpr float kTrim2 = -0.14f;
+	static constexpr float kTrim3 = -1.43f;
 
 	void configure(float sampleRate) {
 		lowsPole_ = onePole(kLowsHz, sampleRate);

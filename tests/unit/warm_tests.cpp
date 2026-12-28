@@ -245,11 +245,27 @@ TEST(Warm, theKnobsChangeTheColourNotTheLoudness) {
 	for (int32_t i = 1; i <= 10; i++) {
 		const float knob = static_cast<float>(i) / 10.f;
 		auto s = fresh<Saturation>();
-		DOUBLES_EQUAL(0., db(rms(through(s, Saturation::Settings{knob, 1.f}, in).left) / rms(in.left)), 1.5);
+		DOUBLES_EQUAL(0., db(rms(through(s, Saturation::Settings{knob, 1.f}, in).left) / rms(in.left)),
+		              2.5); // the most a steady sound loses: one with attacks gains, and the trim sits between
 		auto p = fresh<Pedal>();
 		DOUBLES_EQUAL(0., db(rms(through(p, Pedal::Settings{knob, 1.f}, in).left) / rms(in.left)), 2.);
 		auto b = fresh<Balance>();
 		DOUBLES_EQUAL(0., db(rms(through(b, Balance::Settings{knob, 1.f}, in).left) / rms(in.left)), 0.6);
+	}
+}
+
+TEST(Warm, saturationKeepsTheLowsTheirShare) {
+	// A sound brought up over its own bass is brighter, not warmer
+	Sound in = saw(220.);
+	const Sound low = sines({{50., 0.5}});
+	for (size_t i = 0; i < in.size(); i++) {
+		in.left[i] = in.right[i] = in.left[i] * 0.5f + low.left[i];
+	}
+	const double before = at(in.left, 50.) / rms(in.left);
+	for (const float drive : {0.25f, 0.5f, 0.75f, 1.f}) {
+		auto s = fresh<Saturation>();
+		const Sound out = through(s, Saturation::Settings{drive, 1.f}, in);
+		CHECK(db(at(out.left, 50.) / rms(out.left) / before) > -1.2);
 	}
 }
 

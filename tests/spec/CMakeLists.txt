@@ -109,3 +109,13 @@ set_target_properties(VaWaveformRender PROPERTIES
   CXX_STANDARD 23
   CXX_STANDARD_REQUIRED YES
 )
+
+# Fork: the warm effects to sound files, beside the firmware's own, to choose by ear (fork/warm-sound.md). On the same
+# terms as StarfieldPreview above.
+add_executable(WarmRender warm_render.cpp ../../src/deluge/dsp/compressor/rms_feedback.cpp)
+target_link_libraries(WarmRender PRIVATE deluge_spec)
+target_compile_options(WarmRender PRIVATE -O2 -Wno-psabi ${va_float_options})
+set_target_properties(WarmRender PROPERTIES
+  CXX_STANDARD 23
+  CXX_STANDARD_REQUIRED YES
+)

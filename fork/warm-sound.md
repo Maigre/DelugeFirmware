@@ -15,8 +15,16 @@ It exists to be listened to first: before/after files, at equal loudness, then o
   redoes the connection only.
 - **Levels**: any scale of float samples, with a `unit`, the level normal signals peak at (as the firmware's own smooth distortions).
 - **Off costs nothing**: at 0 the sound is not touched.
-- **Equal loudness**: along each knob, the loudness holds within about 1 dB on average (single sounds move by up to 3 dB).
+- **Equal loudness, about**: along each knob the loudness holds, between steady sounds (a dB or two quieter) and drums (as much louder).
+  The listening files are matched exactly, by measure.
 - **Not models**: the samplers are in the manner of the machines (their rate, bits and filters), the balance is the idea of a
   self-adjusting equaliser and no one's method. The grit of an old sampler's repitching is not there: it belongs to sample playback.
 
 Tests: `tests/unit/warm_tests.cpp`, in upstream's `UnitTests`.
+
+## Listening
+
+`WarmRender <folder> [song.wav ...]` (built with the tests, `tests/spec/warm_render.cpp`) writes each sound before and after each
+effect, beside the Deluge's own effects run from their real code. Without a song it makes its own drums, bass, chords and full mix;
+with one (44.1 kHz stereo WAV, 16 or 24 bits) it does the same to it. Every file of a sound has the same measured loudness (BS.1770),
+and loops. The files stay out of git.
